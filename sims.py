@@ -39,11 +39,32 @@ def num(label, key, lo, hi, step, fmt=None, help=None):
     return st.number_input(label, min_value=lo, max_value=hi, step=step, key=key, format=fmt, help=help)
 
 
-def show_fig(fig, key: str) -> None:
+def show_fig(fig, key: str, config: dict | None = None) -> None:
+    config = config or charts.PLOT_CONFIG
     try:
-        st.plotly_chart(fig, width="stretch", config=charts.PLOT_CONFIG, key=key)
+        st.plotly_chart(fig, width="stretch", config=config, key=key)
     except Exception:                                   # older Streamlit versions
-        st.plotly_chart(fig, use_container_width=True, config=charts.PLOT_CONFIG, key=key)
+        st.plotly_chart(fig, use_container_width=True, config=config, key=key)
+
+
+def show_3d(tag: str, build) -> None:
+    """'Show 3D view' toggle under a 2D chart. `build` is a zero-argument function that returns the 3D figure.
+
+    The figure is built lazily: build() only runs while the toggle is on, so the default page stays fast.
+    The toggle sits in a normal container (not sec-*), so it is also visible in Presentation Mode.
+    """
+    if st.toggle("Show 3D view", key=f"w_{tag}_3d", help="Drag to rotate, scroll to zoom. Off by default to keep the page fast."):
+        show_fig(build(), f"fig_{tag}_3d")
+
+
+def takeaway_slot():
+    """Placeholder at the top of a simulator; filled by takeaway() once the numbers exist. Presentation Mode only."""
+    return st.empty() if is_pres() else None
+
+
+def takeaway(slot, text: str, kind: str = "ok") -> None:
+    if slot is not None:
+        slot.markdown(f'<div class="takeaway {kind}">{text}</div>', unsafe_allow_html=True)
 
 
 def show_table(df, **kw) -> None:
@@ -79,12 +100,13 @@ def show_errors(errs: list[str]) -> bool:
 CCO_DEF = {"w_cco_fl": 350, "w_cco_elev": 0, "w_cco_gs": 300, "w_cco_mode": "Climb rate (ft/min)",
            "w_cco_rate": 2000, "w_cco_grad": 400, "w_cco_n": 2, "w_cco_fuel": 25.0,
            "w_cco_a1": 6000, "w_cco_m1": 2.0, "w_cco_a2": 10000, "w_cco_m2": 3.0,
-           "w_cco_a3": 14000, "w_cco_m3": 2.0, "w_cco_a4": 18000, "w_cco_m4": 2.0}
+           "w_cco_a3": 14000, "w_cco_m3": 2.0, "w_cco_a4": 18000, "w_cco_m4": 2.0, "w_cco_3d": False}
 
 
 def sim_cco() -> None:
     init(CCO_DEF)
     st.markdown("### CCO simulator")
+    slot = takeaway_slot()
     st.caption("Change any number and the chart updates. Defaults already show a result.")
     with st.container(border=True):
         c1, c2 = st.columns(2)
@@ -126,7 +148,12 @@ def sim_cco() -> None:
         metric_card("Time difference", f"+{s['dt']:.1f}", "min", STATUS_BY_BOOL[extra], f"{s['d_step'] - s['d_cont']:.0f} NM extra distance"),
         metric_card("Estimated extra fuel", f"{s['extra_fuel']:.0f}", "kg", STATUS_BY_BOOL[extra], "Educational approximation"),
     ]), unsafe_allow_html=True)
+    takeaway(slot, (f"Continuous climb reaches Top of Climb {s['dt']:.1f} min sooner and avoids about {s['extra_fuel']:.0f} kg of extra fuel."
+                    if extra else "No level-offs: the stepped and continuous climbs are identical."), "warn" if extra else "ok")
     show_fig(charts.cco_figure(cont, step, cruise, is_pres()), "fig_cco")
+    show_3d("cco", lambda: charts.trajectory_3d(
+        {"Continuous climb (CCO)": cont, "Stepped climb": step}, xcol="dist_nm", ground_ft=float(elev), pres=is_pres(),
+        title="CCO in 3D: continuous vs stepped climb", marks=[("Continuous climb (CCO)", 0, "Departure"), ("Continuous climb (CCO)", -1, "ToC")]))
     out = pd.concat([cont.assign(profile="Continuous climb (CCO)"), step.assign(profile="Stepped climb")])
     csv_button(out, "cco_profiles.csv", "cco")
     formulas_box("cco", """
@@ -144,13 +171,14 @@ def sim_cco() -> None:
 CDO_RULE = "Rule of thumb (3 NM per 1,000 ft)"
 CDO_ANGLE = "Descent angle (degrees)"
 CDO_DEF = {"w_cdo_start": 10000, "w_cdo_faf": 3000, "w_cdo_gs": 220, "w_cdo_mode": CDO_RULE, "w_cdo_angle": 3.0,
-           "w_cdo_n": 2, "w_cdo_len": 5.0, "w_cdo_fuel": round(P.GUIDE_KG_PER_MIN, 1)}
+           "w_cdo_n": 2, "w_cdo_len": 5.0, "w_cdo_fuel": round(P.GUIDE_KG_PER_MIN, 1), "w_cdo_3d": False}
 DTG_DEF = {"w_dtg_dist": 25.0, "w_dtg_elev": 0, "w_dtg_use": True, "w_dtg_cur": 9000}
 
 
 def sim_cdo() -> None:
     init(CDO_DEF)
     st.markdown("### CDO simulator")
+    slot = takeaway_slot()
     st.caption("Both aircraft start together and reach the FAF at the same time. Only the vertical profile differs.")
     with st.container(border=True):
         c1, c2 = st.columns(2)
@@ -187,7 +215,13 @@ def sim_cdo() -> None:
         f"<b>Guide reference (section 7.2, source: the supplied guide file):</b> flights flying non-CDO profiles lose an average of "
         f"<b>{P.GUIDE_LEVEL_SECONDS} s</b> in low-altitude level flight and waste <b>{P.GUIDE_EXTRA_FUEL_KG} kg</b> of extra fuel per arrival. "
         f"Your step-down profile: <b>{s['level_s']:.0f} s</b> and <b>{s['extra_fuel']:.0f} kg</b>.", "info"), unsafe_allow_html=True)
+    takeaway(slot, (f"Continuous descent avoids {s['level_s']:.0f} s of low-altitude level flight and about {s['extra_fuel']:.0f} kg of extra fuel."
+                    if lvl else "No level-offs: the step-down and continuous descents are identical."), "warn" if lvl else "ok")
     show_fig(charts.cdo_figure(cdo, step, float(start), float(faf), info["d_desc"], is_pres()), "fig_cdo")
+    show_3d("cdo", lambda: charts.trajectory_3d(
+        {"CDO (idle descent)": cdo, "Step-down arrival": step}, xcol="to_go_nm", ground_ft=0.0, pres=is_pres(),
+        title="CDO in 3D: continuous descent vs step-down", subtitle="Ground reference: 0 ft",
+        marks=[("CDO (idle descent)", -1, "FAF")]))
     out = pd.concat([cdo.assign(profile="CDO"), step.assign(profile="Step-down")])
     csv_button(out, "cdo_profiles.csv", "cdo")
     formulas_box("cdo", """
@@ -240,12 +274,13 @@ def sim_dtg() -> None:
 # ----------------------------------------------------------------------------
 CDFA_DEF = {"w_cdfa_faf": 2000, "w_cdfa_thr": 100, "w_cdfa_mda": 600, "w_cdfa_vda": 3.0, "w_cdfa_gs": 120,
             "w_cdfa_buf": 50, "w_cdfa_dive": 1500, "w_cdfa_ter": True, "w_cdfa_peak": 500, "w_cdfa_xpeak": 3.0,
-            "w_cdfa_hw": 1.5, "w_cdfa_low": 250}
+            "w_cdfa_hw": 1.5, "w_cdfa_low": 250, "w_cdfa_3d": False}
 
 
 def sim_cdfa() -> None:
     init(CDFA_DEF)
     st.markdown("### CDFA simulator")
+    slot = takeaway_slot()
     st.caption("Distance is measured to the runway threshold. The aircraft moves from the FAF toward the runway.")
     with st.container(border=True):
         c1, c2, c3 = st.columns(3)
@@ -300,7 +335,13 @@ def sim_cdfa() -> None:
     if too_steep:
         st.warning(f"The CDFA descent rate is {g['rod']:,.0f} ft/min, above the 1,000 fpm stabilized-approach criterion in the guide. "
                    "Lower the ground speed or the VDA.")
+    takeaway(slot, (f"Dive and drive flies {zone_len:.1f} NM inside the CFIT risk zone. CDFA stays on one stable path at {g['rod']:,.0f} ft/min."
+                    if zones else f"CDFA keeps one stable path at {g['rod']:,.0f} ft/min. Dive and drive levels off at the MDA for {g['level_nm']:.1f} NM."),
+             "alert" if zones else ("warn" if too_steep else "ok"))
     show_fig(charts.cdfa_figure(cdfa, dd, g, float(faf), float(thr), float(mda), terrain, zones, is_pres()), "fig_cdfa")
+    show_3d("cdfa", lambda: charts.trajectory_3d(
+        {"cdfa": cdfa, "dd": dd}, kind="cdfa", g=g, faf_alt=float(faf), thr_elev=float(thr), mda=float(mda),
+        terrain_fn=terrain, zones=zones, pres=is_pres()))
     out = pd.concat([cdfa.assign(profile="CDFA"), dd.assign(profile="Dive and drive")])
     csv_button(out, "cdfa_profiles.csv", "cdfa")
     formulas_box("cdfa", """
@@ -321,12 +362,14 @@ SX_DEF = {"w_sx_dx0": 0.0, "w_sx_dy0": 0.0, "w_sx_dx1": 30.0, "w_sx_dy1": 30.0, 
           "w_sx_ar": 1500, "w_sx_as": 280,
           "w_sx_off": 0.0, "w_sx_minh": 3.0, "w_sx_minv": 1000,
           "w_sx_apply": False, "w_sx_which": "Departure (SID)", "w_sx_altmode": "Auto-suggest", "w_sx_manual": 9000,
-          "w_sx_release": 5.0, "w_sx_fclimb": P.DEFAULT_CLIMB_LEVEL_KG_PER_MIN, "w_sx_fdesc": round(P.GUIDE_KG_PER_MIN, 1)}
+          "w_sx_release": 5.0, "w_sx_fclimb": P.DEFAULT_CLIMB_LEVEL_KG_PER_MIN, "w_sx_fdesc": round(P.GUIDE_KG_PER_MIN, 1),
+          "w_sx_3d": False}
 
 
 def sim_sidstar() -> None:
     init(SX_DEF)
     st.markdown("### SID / STAR crossing scenario")
+    slot = takeaway_slot()
     st.caption("Separation is considered lost only when BOTH the horizontal and vertical minima are infringed at the same time.")
     with st.container(border=True):
         c1, c2, c3 = st.columns(3)
@@ -477,8 +520,18 @@ def sim_sidstar() -> None:
         ghost = {orig["name"]: P.aircraft_state(orig, t)[2]}
     tracks = {"DEP": P.aircraft_state(dep2, t), "ARR": P.aircraft_state(arr2, t)}
     pts = [(float(cross[2][0]), float(cross[2][1]), "Crossing point")] if cross is not None else []
-    show_fig(charts.traffic_figure(t, tracks, {("DEP", "ARR"): (h, v, viol)}, min_h, min_v, is_pres(), pts, ghost,
+    if viol.any():
+        takeaway(slot, f"Separation is lost for {viol_s:.0f} s. Level one aircraft off at the crossing and compare the fuel cost.", "alert")
+    elif base_viol and applied and applied[1]["level_alt"] is not None:
+        mod = applied[1]
+        takeaway(slot, f"The level-off restores separation and costs about {mod['hold_min'] * fuel[applied[0]]:.0f} kg of extra fuel.", "warn")
+    else:
+        takeaway(slot, "Separation is maintained for every moment of the scenario.", "ok")
+    pairs_sx = {("DEP", "ARR"): (h, v, viol)}
+    show_fig(charts.traffic_figure(t, tracks, pairs_sx, min_h, min_v, is_pres(), pts, ghost,
                                    "SID/STAR crossing: plan view and altitude vs time"), "fig_sx")
+    show_3d("sx", lambda: charts.trajectory_3d(tracks, t=t, pairs=pairs_sx, min_h=min_h, min_v=min_v, pres=is_pres(),
+                                               extra_points=pts, ghost=ghost, title="SID/STAR crossing in 3D"))
     out = pd.DataFrame({"time_min": t, "dep_x_nm": tracks["DEP"][0], "dep_y_nm": tracks["DEP"][1], "dep_alt_ft": tracks["DEP"][2],
                         "arr_x_nm": tracks["ARR"][0], "arr_y_nm": tracks["ARR"][1], "arr_alt_ft": tracks["ARR"][2],
                         "horizontal_nm": h, "vertical_ft": v, "separation_lost": viol})
@@ -495,7 +548,7 @@ def sim_sidstar() -> None:
 # ----------------------------------------------------------------------------
 # E) Multi-aircraft mode
 # ----------------------------------------------------------------------------
-MULTI_DEF = {"w_multi_T": 12.0, "w_multi_minh": 3.0, "w_multi_minv": 1000}
+MULTI_DEF = {"w_multi_T": 12.0, "w_multi_minh": 3.0, "w_multi_minv": 1000, "w_multi_3d": False}
 
 
 def _reset_multi() -> None:
@@ -509,6 +562,7 @@ def sim_multi() -> None:
     st.session_state.setdefault("multi_df", P.default_multi_table())
     st.session_state.setdefault("multi_ver", 0)
     st.markdown("### Multi-aircraft mode (bonus)")
+    slot = takeaway_slot()
     st.caption("Edit the table (3 to 6 aircraft). Heading 0 = north, 90 = east. Rows can be added or deleted.")
     cc = st.column_config
     config = {
@@ -554,7 +608,11 @@ def sim_multi() -> None:
                                                           "Min_horizontal_NM": "Min horizontal (NM)", "Min_vertical_ft": "Min vertical (ft)"}))
     else:
         st.markdown(callout("<b>No separation loss</b> between any pair with these inputs.", "ok"), unsafe_allow_html=True)
+    takeaway(slot, (f"{len(episodes)} separation conflict episode(s) found. The red markers show where and when." if episodes
+                    else "No separation loss between any pair of aircraft."), "alert" if episodes else "ok")
     show_fig(charts.traffic_figure(t, states, pairs, min_h, min_v, is_pres(), title="All aircraft: plan view and altitude vs time"), "fig_multi")
+    show_3d("multi", lambda: charts.trajectory_3d(states, t=t, pairs=pairs, min_h=min_h, min_v=min_v, pres=is_pres(),
+                                                  title="All aircraft in 3D"))
     rows = []
     for name, (x, y, alt) in states.items():
         rows.append(pd.DataFrame({"callsign": name, "time_min": t, "x_nm": x, "y_nm": y, "alt_ft": alt}))

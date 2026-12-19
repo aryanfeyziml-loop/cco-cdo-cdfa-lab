@@ -173,11 +173,12 @@ background:linear-gradient(160deg,rgba(18,31,56,.92),rgba(10,18,34,.92));box-sha
 [data-testid="stHorizontalBlock"]{align-items:stretch;}
 [data-testid="stColumn"]>[data-testid="stVerticalBlock"]{height:100%;}
 /* metric cards */
-.mcard{overflow:hidden;border-radius:18px;padding:1.05rem 1.2rem 1rem;}
-.mcard::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,var(--cyan),transparent);}
-.mcard.s-ok::before{background:linear-gradient(90deg,var(--green),transparent);}
-.mcard.s-warn::before{background:linear-gradient(90deg,var(--amber),transparent);}
-.mcard.s-conflict::before{background:linear-gradient(90deg,var(--red),transparent);}
+.mcard{--accent:var(--cyan);--wash:rgba(56,189,248,.07);overflow:hidden;border-radius:16px;border:1px solid var(--line);padding:1.05rem 1.2rem 1rem 1.45rem;
+background:linear-gradient(90deg,var(--wash),transparent 42%),linear-gradient(180deg,#111d34,#0c1627);}
+.mcard::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--accent);box-shadow:0 0 14px var(--accent);}
+.mcard.s-ok{--accent:var(--green);--wash:rgba(57,255,136,.08);}
+.mcard.s-warn{--accent:var(--amber);--wash:rgba(255,176,32,.09);}
+.mcard.s-conflict{--accent:var(--red);--wash:rgba(255,77,94,.11);}
 .mlabel{text-transform:uppercase;letter-spacing:.07em;font-size:.7rem;font-weight:600;}
 .mvalue{font-size:2.05rem;text-shadow:0 0 22px rgba(57,255,136,.18);}
 .mcard.s-warn .mvalue{color:#ffd28a;} .mcard.s-conflict .mvalue{color:#ff9aa5;}
@@ -192,8 +193,13 @@ background:linear-gradient(160deg,rgba(18,31,56,.92),rgba(10,18,34,.92));box-sha
 [data-testid="stExpander"]{background:rgba(16,26,46,.7);}
 [data-testid="stExpander"] summary:hover{color:var(--green);}
 /* quiz + callouts */
-.callout{border-left-width:3px;background:rgba(12,22,40,.9);}
-.callout.ok{background:rgba(57,255,136,.07);} .callout.bad{background:rgba(255,77,94,.07);} .callout.info{background:rgba(56,189,248,.06);}
+.callout{--tone:var(--cyan);position:relative;padding:.85rem 1rem .85rem 3rem;border-left-width:4px;border-color:var(--tone);background:rgba(12,22,40,.9);}
+.callout::before{content:"i";content:"i" / "";position:absolute;left:.9rem;top:.8rem;width:1.5rem;height:1.5rem;border-radius:50%;display:grid;place-items:center;
+font:700 .85rem var(--mono);color:var(--tone);border:1.5px solid var(--tone);background:rgba(0,0,0,.25);}
+.callout.info{--tone:var(--cyan);background:rgba(56,189,248,.07);}
+.callout.ok{--tone:var(--green);background:rgba(57,255,136,.07);} .callout.ok::before{content:"✓";content:"✓" / "";}
+.callout.alert{--tone:var(--red);background:rgba(255,77,94,.12);} .callout.alert::before{content:"!";content:"!" / "";}
+.callout.bad{--tone:var(--amber);background:rgba(255,176,32,.08);} .callout.bad::before{content:"✕";content:"✕" / "";}
 [data-testid="stProgress"]>div>div>div{background:linear-gradient(90deg,var(--green),var(--cyan)) !important;}
 .qnum{font-family:var(--mono);font-size:.74rem;letter-spacing:.1em;text-transform:uppercase;color:var(--green);}
 .qtext{font-size:1.12rem;font-weight:600;color:#fff;margin:.25rem 0 .6rem;line-height:1.4;}
@@ -230,6 +236,38 @@ background:repeating-radial-gradient(circle at center,transparent 0 30px,rgba(57
 linear-gradient(rgba(57,255,136,.2),rgba(57,255,136,.2)) center/1px 100% no-repeat,linear-gradient(rgba(57,255,136,.2),rgba(57,255,136,.2)) center/100% 1px no-repeat,
 radial-gradient(circle,rgba(57,255,136,.08),transparent 70%);}
 @media (max-width:760px){.hero{padding:1.4rem;} .radar{width:170px;height:170px;}}
+/* hero v2: soft gradient border, radar sweep behind the title, status row */
+.hero>*{position:relative;z-index:1;}
+.hero::before{content:"";position:absolute;z-index:0;left:-190px;top:50%;width:640px;height:640px;margin-top:-320px;border-radius:50%;pointer-events:none;
+background:repeating-radial-gradient(circle at center,transparent 0 58px,rgba(57,255,136,.075) 59px 60px),
+conic-gradient(from 0deg,rgba(57,255,136,0) 0deg,rgba(57,255,136,0) 300deg,rgba(57,255,136,.16) 360deg);
+-webkit-mask-image:radial-gradient(circle,#000 25%,transparent 68%);mask-image:radial-gradient(circle,#000 25%,transparent 68%);animation:sweep 16s linear infinite;}
+.hero::after{content:"";position:absolute;inset:0;z-index:2;border-radius:inherit;padding:1px;pointer-events:none;
+background:linear-gradient(135deg,rgba(57,255,136,.65),rgba(56,189,248,.28) 45%,rgba(255,176,32,.38));
+-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);}
+.hero.has-map{border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0;}
+.status-row{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin-top:.2rem;}
+.status-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 2.4s ease-in-out infinite;}
+.status-text{font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-right:.5rem;}
+.status-row .chip{margin:0;}
+.chip.g::before,.chip.c::before,.chip.a::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:.45rem;vertical-align:.1em;}
+/* hero concept map: a Streamlit container that continues the hero panel */
+.st-key-hero-map{margin-top:-1rem;padding:0 1.2rem .4rem;border:1px solid var(--line);border-top:none;border-radius:0 0 26px 26px;
+background:linear-gradient(180deg,#08101f,#0a1426);}
+.st-key-hero-map [data-testid="stPlotlyChart"]{border:none;background:transparent;box-shadow:none;margin:0;padding:0;}
+/* summary cards: lift + glow on hover (CSS only) */
+.card:hover{transform:translateY(-4px);}
+.card.g:hover{box-shadow:0 22px 44px -22px rgba(57,255,136,.5),0 0 0 1px rgba(57,255,136,.28);}
+.card.c:hover{box-shadow:0 22px 44px -22px rgba(56,189,248,.5),0 0 0 1px rgba(56,189,248,.28);}
+.card.a:hover{box-shadow:0 22px 44px -22px rgba(255,176,32,.5),0 0 0 1px rgba(255,176,32,.28);}
+.card{transition:border-color .2s,transform .2s,box-shadow .25s;}
+/* presentation-mode key takeaway banner (only rendered in Presentation Mode) */
+.takeaway{--tone:var(--green);margin:.4rem 0 1.1rem;padding:1.1rem 1.5rem 1.1rem 1.7rem;border-radius:18px;border:1px solid var(--tone);border-left-width:8px;
+background:linear-gradient(90deg,rgba(57,255,136,.14),rgba(10,18,34,.95) 70%);color:#fff;font-size:clamp(1.5rem,2.6vw,2.3rem);font-weight:700;line-height:1.3;letter-spacing:-.01em;}
+.takeaway.warn{--tone:var(--amber);background:linear-gradient(90deg,rgba(255,176,32,.16),rgba(10,18,34,.95) 70%);}
+.takeaway.alert{--tone:var(--red);background:linear-gradient(90deg,rgba(255,77,94,.2),rgba(10,18,34,.95) 70%);}
+@media (prefers-reduced-motion:reduce){.hero::before,.status-dot,.brand .dot{animation:none !important;}
+.card,.ref-card{transition:none !important;} .card:hover,.ref-card:hover{transform:none !important;}}
 """
 
 # Presentation mode: larger type, higher contrast, secondary UI hidden.
@@ -244,6 +282,8 @@ _PRESENTATION_CSS = """
 .card,.mcard,[data-testid="stExpander"],.hero{border-color:#4a6aa8 !important;}
 [data-testid="stCaptionContainer"],[class*="st-key-sec-"]{display:none !important;}
 section[data-testid="stSidebar"] *{font-size:1.1rem;}
+.callout{font-size:1.2rem !important;color:#fff !important;} .callout::before{width:1.8rem;height:1.8rem;font-size:1rem;}
+.mcard{border-color:#4a6aa8 !important;}
 """
 
 
@@ -255,17 +295,20 @@ def css(presentation: bool) -> str:
 _STATUS_LABEL = {"ok": "OK", "warn": "WARNING", "conflict": "CONFLICT"}
 
 
-def hero(credit: str = "") -> str:
+def hero(credit: str = "", attach_map: bool = False) -> str:
     return H(f"""
-    <div class="hero">
+    <div class="hero{' has-map' if attach_map else ''}">
       <div>
         <div class="hero-kicker">Interactive ATC classroom lab</div>
         <h1 class="hero-title">CCO, CDO and CDFA</h1>
         <p class="hero-sub">See how continuous climb, continuous descent and continuous final approach
         save fuel, cut noise and remove CFIT risk, and how controllers and CNS/ATM tools make them possible.</p>
         {credit}
-        <span class="chip g">CCO</span><span class="chip c">CDO</span><span class="chip a">CDFA</span>
-        <span class="chip">CNS</span><span class="chip">ATM / TBO</span>
+        <div class="status-row" role="group" aria-label="Techniques covered">
+          <span class="status-dot" aria-hidden="true"></span><span class="status-text">5 simulators ready</span>
+          <span class="chip g">CCO climb</span><span class="chip c">CDO descent</span><span class="chip a">CDFA final approach</span>
+          <span class="chip">CNS</span><span class="chip">ATM / TBO</span>
+        </div>
       </div>
       <div class="radar" aria-hidden="true"><span class="blip b1"></span><span class="blip b2"></span><span class="blip b3"></span></div>
       <div class="hero-stats">

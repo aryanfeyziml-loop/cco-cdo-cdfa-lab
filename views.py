@@ -23,7 +23,9 @@ def _ref_html(title, publisher, url, tag):
 
 # ----------------------------------------------------------------------------
 def home() -> None:
-    st.markdown(hero(A.hero_credit()), unsafe_allow_html=True)
+    st.markdown(hero(A.hero_credit(), attach_map=True), unsafe_allow_html=True)
+    with st.container(key="hero-map"):                    # compact concept map that continues the hero panel
+        sims.show_fig(charts.concept_map(sims.is_pres(), compact=True), "fig_concept_hero", charts.PLOT_CONFIG_QUIET)
     st.markdown("## Lesson objectives")
     st.markdown(card("By the end of this class you can", "<ol>" + "".join(f"<li>{o}</li>" for o in C.OBJECTIVES) + "</ol>", "g"),
                 unsafe_allow_html=True)
